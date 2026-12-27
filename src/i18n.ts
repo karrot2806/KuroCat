@@ -12,7 +12,8 @@ export type ShippedLocale =
   | 'de-DE'
   | 'fr-FR'
   | 'it-IT'
-  | 'ar-EG';
+  | 'ar-EG'
+  | 'vi-VN';
 export type LanguageSetting = 'auto' | ShippedLocale;
 
 export const SHIPPED_LOCALES: readonly ShippedLocale[] = [
@@ -28,6 +29,7 @@ export const SHIPPED_LOCALES: readonly ShippedLocale[] = [
   'fr-FR',
   'it-IT',
   'ar-EG',
+  'vi-VN',
 ];
 
 const LOCALE_LOADERS: Partial<
@@ -44,6 +46,7 @@ const LOCALE_LOADERS: Partial<
   'fr-FR': () => import('../locales/fr-FR.json'),
   'it-IT': () => import('../locales/it-IT.json'),
   'ar-EG': () => import('../locales/ar-EG.json'),
+  'vi-VN': () => import('../locales/vi-VN.json'),
 };
 
 const FLAT_CATALOGS: Partial<Record<ShippedLocale, Record<string, string>>> = {
@@ -158,6 +161,7 @@ export function resolveLocaleTag(raw?: string | null): ShippedLocale {
   if (primary === 'fr') return 'fr-FR';
   if (primary === 'it') return 'it-IT';
   if (primary === 'ar') return 'ar-EG';
+  if (primary === 'vi') return 'vi-VN';
   if (primary === 'en') return 'en-US';
   return 'en-US';
 }
