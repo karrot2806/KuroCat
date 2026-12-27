@@ -113,6 +113,7 @@ struct TrayCheckHandles {
     lang_fr_fr: CheckMenuItem<Wry>,
     lang_it_it: CheckMenuItem<Wry>,
     lang_ar_eg: CheckMenuItem<Wry>,
+    lang_vi_vn: CheckMenuItem<Wry>,
 }
 
 fn active_handles() -> &'static Mutex<Option<TrayCheckHandles>> {
@@ -379,6 +380,7 @@ pub fn sync_checkmarks(s: &AppSettings) {
         let _ = h.lang_fr_fr.set_checked(s.language == "fr-FR");
         let _ = h.lang_it_it.set_checked(s.language == "it-IT");
         let _ = h.lang_ar_eg.set_checked(s.language == "ar-EG");
+    let _ = h.lang_vi_vn.set_checked(s.language == "vi-VN");
     }
 }
 
@@ -873,6 +875,7 @@ fn build_tray_menu(
     let lang_fr_fr = CheckMenuItem::with_id(app, "lang_fr-FR", "Français", true, initial.language == "fr-FR", None::<&str>)?;
     let lang_it_it = CheckMenuItem::with_id(app, "lang_it-IT", "Italiano", true, initial.language == "it-IT", None::<&str>)?;
     let lang_ar_eg = CheckMenuItem::with_id(app, "lang_ar-EG", "العربية", true, initial.language == "ar-EG", None::<&str>)?;
+    let lang_vi_vn = CheckMenuItem::with_id(app, "lang_vi-VN", "Tiếng Việt", true, initial.language == "vi-VN", None::<&str>)?;
     let lang_menu = Submenu::with_items(
         app,
         t(lang, "tray.lang_menu"),
@@ -892,6 +895,7 @@ fn build_tray_menu(
             &lang_fr_fr,
             &lang_it_it,
             &lang_ar_eg,
+            &lang_vi_vn,
         ],
     )?;
 
@@ -1169,6 +1173,7 @@ fn build_tray_menu(
         lang_fr_fr,
         lang_it_it,
         lang_ar_eg,
+        lang_vi_vn,
     };
 
     Ok((menu, handles))
@@ -1931,6 +1936,7 @@ pub fn setup_tray(app: &AppHandle, initial: &AppSettings) -> tauri::Result<()> {
                 "lang_fr-FR" => apply_language_and_save(app, "fr-FR"),
                 "lang_it-IT" => apply_language_and_save(app, "it-IT"),
                 "lang_ar-EG" => apply_language_and_save(app, "ar-EG"),
+        "lang_vi-VN" => apply_language_and_save(app, "vi-VN"),
                 "desktop_shortcut" => {
                     let _ = crate::config::create_desktop_shortcut();
                 }
