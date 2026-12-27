@@ -59,4 +59,5 @@ export const NAIWA_LOCALE_NAMES: Record<string, string> = {
   'fr-FR': 'Grenouille Naiwa',
   'it-IT': 'Rana Naiwa',
   'ar-EG': 'ضفدع Naiwa',
+  'vi-VN': 'Ếch Naiwa',
 };

@@ -831,6 +831,13 @@ function getFollowPopoverCopy(): FollowPopoverCopy {
       ghBtn: '⭐ نجمة على GitHub ↗',
       discBtn: '💬 الملاحظات والمناقشات ↗',
     },
+    'vi-VN': {
+      btnTitle: 'Theo dõi & Góp ý',
+      title: 'Ủng hộ KuroCat',
+      sub: 'Dự án mã nguồn mở · Star của bạn là động lực lớn',
+      ghBtn: '⭐ Tặng Star trên GitHub ↗',
+      discBtn: '💬 Góp ý & Thảo luận ↗',
+    },
   };
   const picked = byOverseas[loc] ?? {
     btnTitle: 'Follow & Feedback',
