@@ -26,8 +26,11 @@ const BREATHING_GAP_MIN_MS = 4_000;
 const BREATHING_GAP_MAX_MS = 28_000;
 /** Silence proactive companion chatter for 30 min after any live MCP/Agent event (#310). */
 const AGENT_ACTIVE_QUIET_WINDOW_MS = 0;
-const FOCUS_BREAK_MS = 50 * 60 * 1000;
+const FOCUS_BREAK_MS = 15 * 60 * 1000;
 const FOCUS_IDLE_RESET_MS = 5 * 60 * 1000;
+const REUNION_SHORT_GAP_MS = 30 * 60 * 1000;
+const REUNION_LONG_GAP_MS = 60 * 60 * 1000;
+const LATE_NIGHT_REPEAT_SEC = 30 * 60;
 const LOAD_SURGE_RATIO = 1.8;
 const LOAD_SURGE_MIN_KEYS = 2_500;
 const LOAD_SURGE_MIN_BASELINE = 500;
@@ -324,35 +327,52 @@ export class CompanionDirector {
    */
   public notifyUserInput(kind: 'key' | 'click'): void {
     const now = Date.now();
+    let idleGap = 0;
     if (this.lastFocusPulseAt > 0) {
-      const gap = now - this.lastFocusPulseAt;
-      if (gap >= FOCUS_IDLE_RESET_MS) {
+      idleGap = now - this.lastFocusPulseAt;
+      if (idleGap >= FOCUS_IDLE_RESET_MS) {
         this.continuousFocusMs = 0;
       } else {
-        this.continuousFocusMs += gap;
+        this.continuousFocusMs += idleGap;
       }
     }
     this.lastFocusPulseAt = now;
     this.lastInputAt = now;
 
+    // Return-from-away reunion: >= 30 min = short, >= 1 hour = long (no cooldown)
+    if (idleGap >= REUNION_SHORT_GAP_MS && this.mode !== 'quiet' && this.arbiter.canAcquire(STAGE_PRIORITY.COMPANION)) {
+      const longAway = idleGap >= REUNION_LONG_GAP_MS;
+      this.scope.timeout(() => {
+        if (
+          !this.scope.isDisposed() &&
+          this.mode !== 'quiet' &&
+          this.arbiter.canAcquire(STAGE_PRIORITY.COMPANION)
+        ) {
+          this.fireReunionScene(false, longAway);
+        }
+      }, 450);
+    }
+
     if (kind === 'key') {
       this.sessionKeysSinceFetch += 1;
       if (!this.firstKeyAfterBootSeen) {
         this.firstKeyAfterBootSeen = true;
-        // Scene 4: Reunion after >= 72 hours away triggers right as the user types again!
+        // Reunion right after booting back up if away >= 30 min (no cooldown)
         if (
+          idleGap < REUNION_SHORT_GAP_MS &&
           this.mode !== 'quiet' &&
           this.snapshotLoaded &&
-          this.snapshot.hoursSinceLastActive >= 72 &&
+          this.snapshot.hoursSinceLastActive >= 0.5 &&
           this.arbiter.canAcquire(STAGE_PRIORITY.COMPANION)
         ) {
+          const longAway = this.snapshot.hoursSinceLastActive >= 1;
           this.scope.timeout(() => {
             if (
               !this.scope.isDisposed() &&
               this.mode !== 'quiet' &&
               this.arbiter.canAcquire(STAGE_PRIORITY.COMPANION)
             ) {
-              this.fireReunionScene();
+              this.fireReunionScene(false, longAway);
             }
           }, 450);
         }
@@ -735,7 +755,6 @@ export class CompanionDirector {
 
     const now = new Date();
     const hour = now.getHours();
-    const minute = now.getMinutes();
 
     // Priority 1: Anniversary milestone greeting (special day — bypasses normal daily cap once)
     if (
@@ -758,23 +777,22 @@ export class CompanionDirector {
       return;
     }
 
-    if (!this.hasBubbleBudget()) return;
-
-    // Priority 3: Late-night stubborn solidarity (>= 23:30 and past usual stop time + 1.5h, or 01:00–04:59)
-    const isPastUsualEnd =
-      this.snapshot.usualEndHour !== null
-        ? hour >= 23
-          ? hour * 60 + minute >= Math.max(23 * 60 + 30, (this.snapshot.usualEndHour + 1) * 60 + 30)
-          : hour <= 4
-        : (hour === 23 && minute >= 30) || (hour >= 0 && hour <= 4);
+    // Priority 3: Late-night reminder starting at 23:00 (00:00–04:59 too), repeats every 30 min (no daily cap)
     if (
-      ((hour === 23 && minute >= 30) || (hour >= 0 && hour <= 4)) &&
-      isPastUsualEnd &&
-      this.isCooldownClear('late_night', 12 * 3600)
+      (hour === 23 || (hour >= 0 && hour <= 4)) &&
+      this.isCooldownClear('late_night', LATE_NIGHT_REPEAT_SEC)
     ) {
       this.fireLateNightScene(false);
       return;
     }
+
+    // Priority 6: Stretch / drink water every 15 minutes of continuous focus (no cooldown, no daily cap)
+    if (this.continuousFocusMs >= FOCUS_BREAK_MS) {
+      this.fireFocusBreakScene(false);
+      return;
+    }
+
+    if (!this.hasBubbleBudget()) return;
 
     // Priority 4: Personal daily load surge (>= 1.8x 14-day median at current hour)
     const todayKeys = this.getEffectiveTodayKeys();
@@ -798,14 +816,6 @@ export class CompanionDirector {
     ) {
       this.fireNewRecordScene(todayKeys, false);
       return;
-    }
-
-    // Priority 6: Proxy care stretch / drink water after 50 minutes of continuous focus
-    if (
-      this.continuousFocusMs >= FOCUS_BREAK_MS &&
-      this.isCooldownClear('focus_break', 4 * 3600)
-    ) {
-      this.fireFocusBreakScene(false);
     }
   }
 
@@ -940,10 +950,10 @@ export class CompanionDirector {
     }
   }
 
-  private fireReunionScene(isPreview = false): void {
+  private fireReunionScene(isPreview = false, longAwayOverride?: boolean): void {
     this.target.triggerWave();
     this.target.playSoftPurr(2200);
-    const longAway = this.snapshot.hoursSinceLastActive >= 168;
+    const longAway = longAwayOverride !== undefined ? longAwayOverride : this.snapshot.hoursSinceLastActive >= 1;
     this.showBubble({
       sceneId: 'reunion',
       icon: '💛',
