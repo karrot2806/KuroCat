@@ -25,7 +25,7 @@ export interface CompanionDirectorOptions {
 const BREATHING_GAP_MIN_MS = 4_000;
 const BREATHING_GAP_MAX_MS = 28_000;
 /** Silence proactive companion chatter for 30 min after any live MCP/Agent event (#310). */
-const AGENT_ACTIVE_QUIET_WINDOW_MS = 30 * 60_000;
+const AGENT_ACTIVE_QUIET_WINDOW_MS = 0;
 const FOCUS_BREAK_MS = 50 * 60 * 1000;
 const FOCUS_IDLE_RESET_MS = 5 * 60 * 1000;
 const LOAD_SURGE_RATIO = 1.8;
