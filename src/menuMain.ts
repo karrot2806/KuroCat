@@ -133,6 +133,11 @@ import {
   setActiveLocaleAsync,
   t,
 } from './i18n';
+import {
+  COMPANION_QUOTE_ITEMS,
+  loadCustomCompanionQuotes,
+  saveCustomCompanionQuotes,
+} from './companion/copy';
 
 interface AppSettings {
   x: number | null;
@@ -248,7 +253,8 @@ type SystemAccordionSectionId =
   | 'sysPrivacy'
   | 'sysStream'
   | 'sysMcp'
-  | 'sysMaint';
+  | 'sysMaint'
+  | 'sysQuotes';
 type InteractSectionId =
   | 'style'
   | 'display'
@@ -266,6 +272,7 @@ const SYSTEM_ACCORDION_SECTIONS: readonly SystemAccordionSectionId[] = [
   'sysStream',
   'sysMcp',
   'sysMaint',
+  'sysQuotes',
 ];
 
 const BREED_COLLAPSED_STORAGE_KEY = 'kurocat_breed_collapsed';
@@ -286,6 +293,7 @@ const DEFAULT_INTERACT_COLLAPSED: Record<InteractSectionId, boolean> = {
   sysStream: true,
   sysMcp: true,
   sysMaint: true,
+  sysQuotes: true,
 };
 
 function loadBreedCollapsed(): boolean {
@@ -4938,9 +4946,11 @@ async function bootstrap(): Promise<void> {
     document.documentElement.dir = localeDirection(loc);
     syncUI();
     renderFooterUpdateState();
+    refreshCompanionQuotesPanel();
   });
   syncUI();
   renderFooterUpdateState();
+  initCompanionQuotesPanel();
   await initMenuVisitDrawer(inTauri);
   switchTab(activeTab, false);
   resolveInitReady();
@@ -7185,6 +7195,125 @@ async function initMenuVisitDrawer(inTauri: boolean): Promise<void> {
     }
     void sendVisitMenuCmd({ action: 'request-state' });
   }
+}
+
+function getCompanionQuoteStatusLabel(customizedCount: number): string {
+  const isVi = getActiveLocale() === 'vi-VN';
+  if (isVi) {
+    return customizedCount > 0 ? `${COMPANION_QUOTE_ITEMS.length} câu · đã sửa ${customizedCount}` : `${COMPANION_QUOTE_ITEMS.length} câu`;
+  }
+  return customizedCount > 0 ? `${COMPANION_QUOTE_ITEMS.length} · ${customizedCount} edited` : `${COMPANION_QUOTE_ITEMS.length} quotes`;
+}
+
+function refreshCompanionQuotesPanel(): void {
+  const listEl = document.getElementById('sys-quotes-list');
+  const titleEl = document.getElementById('sys-quotes-title');
+  const hintEl = document.getElementById('sys-quotes-hint');
+  const resetAllBtn = document.getElementById('btn-quotes-reset-all');
+  const sumEl = document.getElementById('sys-sum-quotes');
+  const statusEl = document.getElementById('sys-quotes-status');
+  if (!listEl) return;
+
+  const isVi = getActiveLocale() === 'vi-VN';
+  if (titleEl) titleEl.textContent = isVi ? 'Câu thoại đồng hành' : 'Companion Quotes';
+  if (hintEl) {
+    hintEl.textContent = isVi
+      ? 'Xem & sửa trực tiếp. Để trống sẽ dùng câu mặc định.'
+      : 'View & edit lines. Leave blank to use default.';
+  }
+  if (resetAllBtn) resetAllBtn.textContent = isVi ? 'Đặt lại tất cả' : 'Reset all';
+
+  const customMap = loadCustomCompanionQuotes();
+  const customCount = Object.keys(customMap).length;
+  if (sumEl) sumEl.textContent = getCompanionQuoteStatusLabel(customCount);
+
+  const setStatus = (msg: string) => {
+    if (!statusEl) return;
+    statusEl.textContent = msg;
+    window.setTimeout(() => {
+      if (statusEl.textContent === msg) statusEl.textContent = '';
+    }, 2200);
+  };
+
+  listEl.innerHTML = '';
+  for (const item of COMPANION_QUOTE_ITEMS) {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;flex-direction:column;gap:3px;padding:6px 7px;border-radius:8px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);';
+
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;';
+
+    const lbl = document.createElement('span');
+    lbl.style.cssText = 'font-size:10.5px;font-weight:600;opacity:.9;';
+    lbl.textContent = (isVi ? item.labelVi : item.labelEn) + (item.vars ? ` (${item.vars})` : '');
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex;align-items:center;gap:4px;';
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.textContent = isVi ? 'Lưu' : 'Save';
+    saveBtn.style.cssText = 'font-size:10px;padding:1px 7px;border-radius:5px;border:1px solid rgba(184,241,92,0.55);background:rgba(184,241,92,0.16);color:#d9f99d;cursor:pointer;';
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.textContent = isVi ? 'Mặc định' : 'Reset';
+    resetBtn.style.cssText = 'font-size:10px;padding:1px 6px;border-radius:5px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:inherit;opacity:.8;cursor:pointer;';
+
+    const input = document.createElement('textarea');
+    input.rows = 2;
+    const defVal = t(item.key);
+    input.placeholder = defVal && defVal !== item.key ? defVal : item.key;
+    input.value = customMap[item.key] ?? (defVal && defVal !== item.key ? defVal : '');
+    input.style.cssText = 'width:100%;box-sizing:border-box;resize:vertical;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:rgba(0,0,0,0.22);color:inherit;font:inherit;font-size:11px;line-height:1.35;padding:4px 6px;';
+
+    const commitOne = () => {
+      const next = loadCustomCompanionQuotes();
+      const val = input.value.trim();
+      const baseText = defVal && defVal !== item.key ? defVal.trim() : '';
+      if (!val || val === baseText) {
+        delete next[item.key];
+      } else {
+        next[item.key] = val;
+      }
+      saveCustomCompanionQuotes(next);
+      const count = Object.keys(next).length;
+      if (sumEl) sumEl.textContent = getCompanionQuoteStatusLabel(count);
+      setStatus(isVi ? 'Đã lưu câu thoại ✓' : 'Saved ✓');
+    };
+
+    saveBtn.addEventListener('click', commitOne);
+    resetBtn.addEventListener('click', () => {
+      const next = loadCustomCompanionQuotes();
+      delete next[item.key];
+      saveCustomCompanionQuotes(next);
+      input.value = defVal && defVal !== item.key ? defVal : '';
+      if (sumEl) sumEl.textContent = getCompanionQuoteStatusLabel(Object.keys(next).length);
+      setStatus(isVi ? 'Đã khôi phục mặc định' : 'Reset to default');
+    });
+
+    actions.append(saveBtn, resetBtn);
+    head.append(lbl, actions);
+    row.append(head, input);
+    listEl.appendChild(row);
+  }
+}
+
+function initCompanionQuotesPanel(): void {
+  const resetAllBtn = document.getElementById('btn-quotes-reset-all');
+  if (resetAllBtn && !resetAllBtn.dataset.wired) {
+    resetAllBtn.dataset.wired = '1';
+    resetAllBtn.addEventListener('click', () => {
+      saveCustomCompanionQuotes({});
+      refreshCompanionQuotesPanel();
+      const statusEl = document.getElementById('sys-quotes-status');
+      if (statusEl) {
+        statusEl.textContent = getActiveLocale() === 'vi-VN' ? 'Đã đặt lại tất cả về mặc định' : 'All quotes reset to default';
+        window.setTimeout(() => { statusEl.textContent = ''; }, 2400);
+      }
+    });
+  }
+  refreshCompanionQuotesPanel();
 }
 
 void bootstrap();
