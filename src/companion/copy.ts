@@ -1,8 +1,84 @@
 import { t } from '../i18n';
 import type { CompanionGiftKind } from './types';
 
+export const CUSTOM_COMPANION_QUOTES_STORAGE_KEY = 'kurocat_custom_companion_quotes_v1';
+
+export interface CompanionQuoteMeta {
+  key: string;
+  labelVi: string;
+  labelEn: string;
+  vars?: string;
+}
+
+export const COMPANION_QUOTE_ITEMS: readonly CompanionQuoteMeta[] = [
+  { key: 'companion.msg_load_surge', labelVi: 'Gõ gấp đôi mọi ngày', labelEn: 'Heavy typing' },
+  { key: 'companion.msg_new_record', labelVi: 'Kỷ lục gõ phím mới', labelEn: 'New record', vars: '{n}' },
+  { key: 'companion.msg_late_night', labelVi: 'Thức khuya', labelEn: 'Late night' },
+  { key: 'companion.msg_late_night_recall', labelVi: 'Nhắc lần thức khuya trước', labelEn: 'Last late night', vars: '{m}, {d}' },
+  { key: 'companion.msg_morning_after_late', labelVi: 'Sáng sau hôm thức khuya', labelEn: 'Morning after' },
+  { key: 'companion.msg_focus_stretch', labelVi: 'Nhắc vươn vai', labelEn: 'Stretch reminder' },
+  { key: 'companion.msg_focus_water', labelVi: 'Nhắc uống nước', labelEn: 'Water reminder' },
+  { key: 'companion.msg_reunion_short', labelVi: 'Quay lại (vắng ngắn)', labelEn: 'Return (short)' },
+  { key: 'companion.msg_reunion_long', labelVi: 'Quay lại (vắng dài)', labelEn: 'Return (long)' },
+  { key: 'companion.msg_worry_tossed', labelVi: 'Hất bay nỗi lo', labelEn: 'Worry tossed' },
+  { key: 'companion.gift_ginkgo', labelVi: 'Quà: Lá ngân hạnh', labelEn: 'Gift: Ginkgo leaf' },
+  { key: 'companion.gift_fish', labelVi: 'Quà: Cá khô nhỏ', labelEn: 'Gift: Dried fish' },
+  { key: 'companion.gift_candy', labelVi: 'Quà: Viên kẹo nhỏ', labelEn: 'Gift: Candy' },
+  { key: 'companion.gift_star', labelVi: 'Quà: Ngôi sao giấy', labelEn: 'Gift: Paper star' },
+  { key: 'companion.gift_clover', labelVi: 'Quà: Cỏ 4 lá', labelEn: 'Gift: Clover' },
+  { key: 'companion.msg_gift_claimed', labelVi: 'Đã cất quà vào hộp', labelEn: 'Gift saved', vars: '{n}' },
+  { key: 'companion.msg_anniversary', labelVi: 'Kỷ niệm ngày chung', labelEn: 'Daily anniversary', vars: '{d}' },
+  { key: 'companion.msg_anniversary_7', labelVi: 'Kỷ niệm 7 ngày', labelEn: 'Day 7' },
+  { key: 'companion.msg_anniversary_30', labelVi: 'Kỷ niệm 30 ngày', labelEn: 'Day 30' },
+  { key: 'companion.msg_anniversary_52', labelVi: 'Kỷ niệm 52.1 ngày', labelEn: 'Day 52.1' },
+  { key: 'companion.msg_anniversary_60', labelVi: 'Kỷ niệm 60 ngày', labelEn: 'Day 60' },
+  { key: 'companion.msg_anniversary_90', labelVi: 'Kỷ niệm 90 ngày', labelEn: 'Day 90' },
+  { key: 'companion.msg_anniversary_180', labelVi: 'Kỷ niệm 180 ngày', labelEn: 'Day 180' },
+  { key: 'companion.msg_anniversary_520', labelVi: 'Kỷ niệm 520 ngày', labelEn: 'Day 520' },
+  { key: 'companion.msg_anniversary_521', labelVi: 'Kỷ niệm 521 ngày', labelEn: 'Day 521' },
+  { key: 'companion.msg_anniversary_1000', labelVi: 'Kỷ niệm 1.000 ngày', labelEn: 'Day 1,000' },
+  { key: 'companion.msg_anniversary_year', labelVi: 'Kỷ niệm theo năm', labelEn: 'Yearly anniversary', vars: '{y}' },
+];
+
+export function loadCustomCompanionQuotes(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_COMPANION_QUOTES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v === 'string' && v.trim().length > 0) {
+        out[k] = v.trim();
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveCustomCompanionQuotes(map: Record<string, string>): void {
+  try {
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(map)) {
+      const trimmed = String(v ?? '').trim();
+      if (trimmed.length > 0) clean[k] = trimmed;
+    }
+    if (Object.keys(clean).length === 0) {
+      window.localStorage.removeItem(CUSTOM_COMPANION_QUOTES_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(CUSTOM_COMPANION_QUOTES_STORAGE_KEY, JSON.stringify(clean));
+    }
+  } catch {
+    /* ignore storage quota / access error */
+  }
+}
+
 function tr(key: string, fallback: string, vars?: Record<string, string | number>): string {
-  const raw = t(key);
+  const customMap = loadCustomCompanionQuotes();
+  const custom = customMap[key];
+  const raw = custom && custom.length > 0 ? custom : t(key);
   let text = raw && raw !== key ? raw : fallback;
   if (vars) {
     for (const [k, v] of Object.entries(vars)) {
