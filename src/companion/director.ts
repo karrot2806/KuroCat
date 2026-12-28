@@ -31,6 +31,9 @@ const FOCUS_IDLE_RESET_MS = 5 * 60 * 1000;
 const REUNION_SHORT_GAP_MS = 30 * 60 * 1000;
 const REUNION_LONG_GAP_MS = 60 * 60 * 1000;
 const LATE_NIGHT_REPEAT_SEC = 30 * 60;
+const GIFT_INTERVAL_MS = 2 * 60 * 60 * 1000;
+const GIFT_LAST_TS_STORAGE_KEY = 'kurocat_gift_last_ts_v1';
+const GIFT_ROTATION_IDX_STORAGE_KEY = 'kurocat_gift_rotation_idx_v1';
 const LOAD_SURGE_RATIO = 1.8;
 const LOAD_SURGE_MIN_KEYS = 2_500;
 const LOAD_SURGE_MIN_BASELINE = 500;
@@ -777,6 +780,11 @@ export class CompanionDirector {
       return;
     }
 
+    // Offer a rotating gift every 2 hours (cycles through all 5 kinds infinitely, no daily cap/cooldown)
+    if (!this.pendingGift) {
+      this.maybeOfferRotatingGift();
+    }
+
     // Priority 3: Late-night reminder starting at 23:00 (00:00–04:59 too), repeats every 30 min (no daily cap)
     if (
       (hour === 23 || (hour >= 0 && hour <= 4)) &&
@@ -1045,11 +1053,30 @@ export class CompanionDirector {
       .catch(() => {});
   }
 
-  private maybeOfferGiftForToday(kind: CompanionGiftKind, note: string): void {
-    const giftId = `daily:${this.snapshot.todayDate}:${kind}`;
-    if (this.snapshot.recentGifts.some((g) => g.date === this.snapshot.todayDate)) {
-      return;
+  private maybeOfferRotatingGift(): void {
+    const now = Date.now();
+    let lastTs = 0;
+    let idx = 0;
+    try {
+      lastTs = Number(window.localStorage.getItem(GIFT_LAST_TS_STORAGE_KEY) ?? '0') || 0;
+      idx = Number(window.localStorage.getItem(GIFT_ROTATION_IDX_STORAGE_KEY) ?? '0') || 0;
+    } catch {
+      /* ignore storage access errors */
     }
+    if (lastTs > 0 && now - lastTs < GIFT_INTERVAL_MS) return;
+    const safeIdx = ((idx % GIFT_KINDS.length) + GIFT_KINDS.length) % GIFT_KINDS.length;
+    const kind = GIFT_KINDS[safeIdx];
+    try {
+      window.localStorage.setItem(GIFT_LAST_TS_STORAGE_KEY, String(now));
+      window.localStorage.setItem(GIFT_ROTATION_IDX_STORAGE_KEY, String((safeIdx + 1) % GIFT_KINDS.length));
+    } catch {
+      /* ignore storage access errors */
+    }
+    this.offerDeskGift(`rotating:${now}:${kind}`, kind, 'Quà mỗi 2 giờ');
+  }
+
+  private maybeOfferGiftForToday(kind: CompanionGiftKind, note: string): void {
+    const giftId = `daily:${Date.now()}:${kind}`;
     this.offerDeskGift(giftId, kind, note);
   }
 
