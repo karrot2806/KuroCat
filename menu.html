@@ -2326,6 +2326,38 @@
                   </div>
                 </div>
               </section>
+
+              <!-- Acc 8: Companion Quotes Viewer & Editor -->
+              <section class="sys-acc-item is-collapsed" id="sys-quotes-acc" data-collapse-card="sysQuotes">
+                <button
+                  class="sys-acc-head"
+                  data-collapse-toggle="sysQuotes"
+                  type="button"
+                  aria-expanded="false"
+                  title="Xem & chỉnh sửa câu thoại đồng hành"
+                >
+                  <span class="sys-acc-left">
+                    <svg class="sys-acc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span class="sys-acc-title" id="sys-quotes-title">Câu thoại đồng hành</span>
+                  </span>
+                  <span class="sys-acc-right">
+                    <span class="sys-acc-summary" id="sys-sum-quotes">27 câu</span>
+                    <svg class="sys-acc-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M6 9l6 6 6-6"></path>
+                    </svg>
+                  </span>
+                </button>
+                <div class="sys-acc-body" style="padding: 8px 10px 10px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;">
+                    <span id="sys-quotes-hint" style="font-size:10.5px;opacity:.75;line-height:1.35;">Xem & sửa trực tiếp. Để trống sẽ dùng câu mặc định.</span>
+                    <button type="button" id="btn-quotes-reset-all" class="sub-action-btn" style="flex:0 0 auto;padding:3px 8px;font-size:10.5px;">Đặt lại tất cả</button>
+                  </div>
+                  <div id="sys-quotes-list" style="display:flex;flex-direction:column;gap:7px;max-height:280px;overflow-y:auto;padding-right:3px;"></div>
+                  <div id="sys-quotes-status" style="margin-top:6px;font-size:10.5px;min-height:14px;color:#b8f15c;opacity:.9;"></div>
+                </div>
+              </section>
             </div>
           </div>
         </div>
